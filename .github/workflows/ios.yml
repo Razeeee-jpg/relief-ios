@@ -1,0 +1,21 @@
+name: iOS
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -qo relief-src.zip && chmod +x Scripts/*.sh Tests/*.sh
+      - run: which ninja || brew install ninja
+      - run: python3 -m venv v && v/bin/pip install -q -r Scripts/requirements.txt
+      - run: PATH="$PWD/v/bin:$PATH" Tests/run_game_code.sh
+      - run: Scripts/build_engine.sh iphoneos
+      - run: Scripts/package_ipa.sh
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view ios >/dev/null 2>&1 || gh release create ios --title "Relief iOS" --notes "Built without any game."
+          gh release upload ios Relief-unsigned.ipa --clobber
