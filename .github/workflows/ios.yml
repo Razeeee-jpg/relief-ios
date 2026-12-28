@@ -2,26 +2,32 @@ name: iOS
 on:
   push: { branches: [main] }
   workflow_dispatch:
-permissions: { contents: write }
 jobs:
-  ios:
-    runs-on: macos-15  # (no macos-26 machine was available)
+  ipa:
+    runs-on: macos-15-intel  # (Apple silicon machines are often all taken)
     timeout-minutes: 60
+    permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
       - run: unzip -qo relief-src.zip && chmod +x Scripts/*.sh Tests/*.sh
-      - run: |
-          ls -d /Applications/Xcode_26*.app
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)"
-          xcodebuild -version
-      - run: Scripts/ci.sh
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)" && xcodebuild -version
+      - run: Scripts/ci.sh ipa
+      # A release rather than an artifact: artifacts count against the account's storage quota.
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh release view ios >/dev/null 2>&1 || gh release create ios --title "Relief iOS" --notes "Built without any game."
-          gh release upload ios Relief-unsigned.ipa shots/*.png --clobber
           mkdir relief && unzip -q relief-src.zip -d relief && cp Relief-unsigned.ipa relief/
           zip -qr Relief-complet.zip relief
-          gh release upload ios Relief-complet.zip --clobber
+          gh release upload ios Relief-unsigned.ipa Relief-complet.zip --clobber
+          shasum -a 256 Relief-complet.zip Relief-unsigned.ipa  # to check a download against
+  pictures:
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -qo relief-src.zip && chmod +x Scripts/*.sh Tests/*.sh
+      - run: Scripts/ci.sh pictures
       - if: always()
         run: |
           cd shots && git init -q -b captures && git add . && git -c user.name=ci -c user.email=ci@localhost commit -qm "Simulator pictures"
