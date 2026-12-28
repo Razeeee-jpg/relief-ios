@@ -1,0 +1,18 @@
+name: Pack
+on:
+  push: { branches: [main], paths: [.github/workflows/pack.yml] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  pack:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir relief && unzip -q relief-src.zip -d relief
+          gh release download ios -p Relief-unsigned.ipa -D relief
+          unzip -tq relief/Relief-unsigned.ipa
+          zip -qr Relief-complet.zip relief
+          unzip -l Relief-complet.zip | grep -E "ipa|bat|add_game"
+          gh release upload ios Relief-complet.zip --clobber
