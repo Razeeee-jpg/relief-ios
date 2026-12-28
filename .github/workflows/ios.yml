@@ -18,3 +18,7 @@ jobs:
           mkdir relief && unzip -q relief-src.zip -d relief && cp Relief-unsigned.ipa relief/
           zip -qr Relief-complet.zip relief
           gh release upload ios Relief-complet.zip --clobber
+      - if: always()
+        run: |
+          cd shots && git init -q -b captures && git add . && git -c user.name=ci -c user.email=ci@localhost commit -qm "Simulator pictures"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" captures
